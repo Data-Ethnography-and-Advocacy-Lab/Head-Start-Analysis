@@ -36,3 +36,35 @@ theme_set(theme_minimal(base_size = 16) +
 # Dual Language Learners
 # Bilingual Teachers 
 # Bilingual Teacher-Student Ratio
+```{r}
+#| fill: false
+combined_pir |>
+  mutate(is_ma = case_when(State == "MA" ~ "MA",
+                           State != "MA" ~ "Other States")) |>
+  group_by(pir_year, is_ma) |>
+  filter(!is.na(is_ma)) |>
+  summarize(bilingual_teachers_etc = sum(B.14, na.rm = TRUE),
+            total_dll_enroll = sum(A.27, na.rm = TRUE)) |>
+  ungroup() |>
+  group_by(pir_year) |>
+  mutate(is_ma = case_when(is_ma == "MA" ~ "MA",
+                           is_ma != "MA" ~ "USA"),
+         bilingual_teachers_etc = case_when(is_ma == "MA" ~ bilingual_teachers_etc,
+                           is_ma == "USA" ~ sum(bilingual_teachers_etc, na.rm = TRUE)),
+         total_dll_enroll = case_when(is_ma == "MA" ~ total_dll_enroll,
+                           is_ma == "USA" ~ sum(total_dll_enroll, na.rm = TRUE)),
+         ratio = total_dll_enroll / bilingual_teachers_etc) |>
+  ggplot(aes(x = pir_year, y = ratio, col = is_ma, group = is_ma)) +
+  geom_line() +
+  scale_x_continuous(breaks = min(combined_pir$pir_year):max(combined_pir$pir_year)) +
+    scale_color_manual(values = hs_palette) +
+  labs(x = "Year", 
+       y = "DLLs per Bilingual Teacher",
+       col = "",
+       title = paste("Head Start Change in Bilingual Teachers and DLLs, ",
+                     min(combined_pir$pir_year), 
+                     "-" , 
+                     max(combined_pir$pir_year))) +
+  theme_minimal()
+
+```
