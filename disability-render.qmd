@@ -1,0 +1,333 @@
+---
+title: disability
+date: September 2025
+format:
+   typst:
+      template-partials: 
+         - typst-show.typ
+         - typst-template.typ
+filters:
+  - wrapped
+execute:
+  echo: false
+  messages: false
+  warnings: false
+---
+
+```{r}
+#| warning: false
+#| message: false
+library(tidyverse)
+library(ggrepel)
+library(knitr)
+library(leaflet)
+library(tigris)
+library(sf)
+library(htmltools)
+
+options(tidyverse.quiet = TRUE)
+
+source("pir_source.R")
+source("disability_source.R")
+hs_palette <- c("#e51937","#0063a6", "#F18F01","#499f68","#84dcc6","#693668","#373d20","#717744")
+
+theme_set(theme_minimal(base_size = 16) +
+            theme(
+              legend.position = "bottom",
+              panel.grid.minor = element_blank(),
+              panel.grid.major = element_line(color = "#efefef", linewidth = 0.3),
+            text = element_text(family = "roboto", size = 16, color = "black")))
+
+include_states <- c(state.abb, "DC", "PR")
+combined_pir <- combined_pir |> filter(State %in% include_states)
+disability_under_5 <- disability_under_5 |> filter(ST %in% include_states)
+
+```
+### IDEA Overview (moving this/combining into general overview)
+IDEA, or the Individuals with Disabilities Education Act, is the law that ensures all children have access to education regardless of disability. This means that children served by IDEA are those who require early intervention (e.g., speech or occupational therapy), special education, or another disability-related service. 
+
+
+```{r}
+#| warning: false
+#| message: false
+ma_disabled_total_2024 <- disability_under_5 |>
+  filter(ST == "MA" & YEAR_END == 2024) |>
+  select(IDEA_DISABLED_0_5) |>
+  pull()
+
+
+ma_disabled_percent_2024 <- disability_under_5 |>
+  filter(ST == "MA" & YEAR_END == 2024) |>
+  select(STATEWIDE_PROP_DISABLED) |>
+  pull()
+
+
+ma_total_hs_disabled_2024 <- disability_under_5 |>
+  filter(ST == "MA" & YEAR_END == 2024) |>
+  select(HS_DISABLED) |>
+  pull()
+
+ma_percent_hs_disabled_2024 <- disability_under_5 |>
+  filter(ST == "MA" & YEAR_END == 2024) |>
+  select(PERCENT_HS_DISABLED) |>
+  pull()
+
+ma_percent_hs_disabled_serves_2024 <- disability_under_5 |>
+  filter(ST == "MA" & YEAR_END == 2024) |>
+  select(HS_SHARE_OF_STATE) |>
+  pull()
+
+disablity_state_rank <- combined_pir |>
+  group_by(pir_year, State) |>
+  summarize(disabled_children = sum(C.24, na.rm = TRUE) - sum(C.24.b, na.rm = TRUE) +
+                                sum(C.25, na.rm = TRUE) - sum(C.25.b, na.rm = TRUE),
+            total_child_enroll = sum(A.10.g, na.rm = TRUE),
+      percent_disabled = round(disabled_children / total_child_enroll * 100, 2)) |>
+  ungroup() |>
+  group_by(pir_year) |>
+  mutate(state_rank = rank(-percent_disabled, ties.method = "min")) |>
+  ungroup()
+
+ma_ranking <- disablity_state_rank |>
+  filter(State == "MA" & pir_year == 2024) |>
+  select(state_rank) |>
+  pull()
+
+
+# "Top 5 States + MA in terms of percent of children enrolled in Head Start that are receiving IDEA services"
+# disablity_state_rank |>
+#   filter(pir_year == 2024 & (State == "MA" | state_rank <= 5)) |>
+#   arrange(desc(percent_disabled)) |>
+#   select(Rank = state_rank, 
+#          State, 
+#          `% receiving disablity services` = percent_disabled ) |>
+#   kable()
+
+```
+
+### Stats (will update)
+
+```{r}
+#| warning: false
+#| message: false
+#| classes: wrap-right
+#| out-width: "35%"
+#| label: fig-over-time
+#|fig-cap: "Percent of Children reciving IDEA services in Massachusetts"
+
+disability_under_5 |>
+  filter(YEAR_END <= 2024) |>
+  mutate(is_ma = case_when(ST == "MA" ~ "MA",
+                           ST != "MA" ~ "Other States")) |>
+  group_by(YEAR_END, is_ma) |>
+  filter(!is.na(is_ma)) |>
+  summarize(disabled_children = sum(IDEA_DISABLED_0_5, na.rm = TRUE),
+            hs_disabled = sum(HS_DISABLED, na.rm = TRUE)) |>
+  ungroup() |>
+  group_by(YEAR_END) |>
+  mutate(is_ma = case_when(is_ma == "MA" ~ "MA",
+                           is_ma != "MA" ~ "USA"),
+         disabled_children = case_when(is_ma == "MA" ~ disabled_children,
+                           is_ma == "USA" ~ sum(disabled_children, na.rm = TRUE)),
+         hs_disabled = case_when(is_ma == "MA" ~ hs_disabled,
+                           is_ma == "USA" ~ sum(hs_disabled, na.rm = TRUE)),
+         percent_served = hs_disabled / disabled_children * 100) |>
+  ggplot(aes(x = YEAR_END, y = percent_served, col = is_ma, group = is_ma)) +
+  geom_line() +
+  scale_x_continuous() +
+  scale_y_continuous() +
+  scale_color_manual(values = hs_palette) +
+  labs(x = "Year",
+       y = "% Children Receiving IDEA Services 0-5 Served by Head Start",
+       col = "",
+       title = "Head Start Share of Children Receiving IDEA 0-5, 2021 - 2024") +
+  theme_minimal() +
+  geom_text(aes(label = round(percent_served, 2)),
+            vjust = -0.25)
+
+```
+
+
+
+
+In Massachusetts, IDEA serves a total of `r format(ma_disabled_total_2024, big.mark = ",")` students ages 0-5, and within that, `r format(ma_total_hs_disabled_2024, big.mark = ",")` of the students are also in Head Start. Comparing this with the percent  `r format(ma_disabled_percent_2024, big.mark = ",")` of children in MA 0-5 served by IDEA and the `r format(ma_percent_hs_disabled_2024, big.mark = ",")` percent of Head Start students receiving IDEA services reveals a marked difference in the proportion of children receiving IDEA services. Additionally, Massachusetts ranks number 1 in children 0-5 served by IDEA while Massachusetts Head start programs rank`r format(ma_ranking, big.mark = ",")`th in students served by IDEA.
+
+
+
+
+```{r}
+#| warning: false
+#| message: false
+
+
+combined_pir |>
+  mutate(is_ma = case_when(State == "MA" ~ "MA",
+                           State != "MA" ~ "Other States")) |>
+  group_by(pir_year, is_ma) |>
+  filter(!is.na(is_ma)) |>
+  summarize(disabled_children = sum(C.24, na.rm = TRUE) - sum(C.24.b, na.rm = TRUE) +
+                                sum(C.25, na.rm = TRUE) - sum(C.25.b, na.rm = TRUE),
+            total_child_enroll = sum(A.10.g, na.rm = TRUE)) |>
+  ungroup() |>
+  group_by(pir_year) |>
+  mutate(is_ma = case_when(is_ma == "MA" ~ "MA",
+                           is_ma != "MA" ~ "USA"),
+         disabled_children = case_when(is_ma == "MA" ~ disabled_children,
+                           is_ma == "USA" ~ sum(disabled_children, na.rm = TRUE)),
+         total_child_enroll = case_when(is_ma == "MA" ~ total_child_enroll,
+                           is_ma == "USA" ~ sum(total_child_enroll, na.rm = TRUE)),
+         percent_disabled = disabled_children / total_child_enroll * 100) |>
+  ggplot(aes(x = pir_year, y = percent_disabled, col = is_ma, group = is_ma)) +
+  geom_line() +
+  scale_x_continuous() +
+  scale_y_continuous() +
+  scale_color_manual(values = hs_palette) +
+  labs(x = "Year",
+       y = "% Enrolled Children Receiving IDEA Services",
+       col = "",
+       title = paste("Head Start IDEA Enrollments, ",
+                     min(combined_pir$pir_year),
+                     "-" ,
+                     max(combined_pir$pir_year))) +
+  theme_minimal() +
+  geom_text(aes(label = round(percent_disabled, 2)),
+            vjust = -0.25)
+
+```
+
+
+
+```{r}
+#| warning: false
+#| message: false
+
+
+options(scipen = 999)
+disability_under_5 |>
+  filter(YEAR_END <= 2024) |>
+  mutate(is_ma = case_when(ST == "MA" ~ "MA",
+                           ST != "MA" ~ "Other States")) |>
+  group_by(YEAR_END, is_ma) |>
+  filter(!is.na(is_ma)) |>
+  summarize(disabled_children = sum(IDEA_DISABLED_0_5, na.rm = TRUE),
+            total_population = sum(POPULATION_UNDER_5, na.rm = TRUE)) |>
+  ungroup() |>
+  group_by(YEAR_END) |>
+  mutate(is_ma = case_when(is_ma == "MA" ~ "MA",
+                           is_ma != "MA" ~ "USA"),
+         disabled_children = case_when(is_ma == "MA" ~ disabled_children,
+                           is_ma == "USA" ~ sum(disabled_children, na.rm = TRUE)),
+         total_population = case_when(is_ma == "MA" ~ total_population,
+                           is_ma == "USA" ~ sum(total_population, na.rm = TRUE)),
+         percent_disabled = disabled_children / total_population * 100) |>
+  ggplot(aes(x = YEAR_END, y = percent_disabled, col = is_ma, group = is_ma)) +
+  geom_line() +
+  scale_x_continuous() +
+  scale_y_continuous() +
+  scale_color_manual(values = hs_palette) +
+  labs(x = "Year",
+       y = "% Children 0-5 Receiving IDEA Services",
+       col = "",
+       title = "Children 0-5 Receiving IDEA Services, 2021 - 2024") +
+  theme_minimal() +
+  geom_text(aes(label = round(percent_disabled, 2)),
+            vjust = -0.25)
+
+```
+
+
+## Rankings
+
+
+
+## IDEA Evaluation Plots
+
+```{r}
+#| warning: false
+#| message: false
+
+combined_pir |>
+  mutate(is_ma = case_when(State == "MA" ~ "MA",
+                           State != "MA" ~ "Other States")) |>
+  group_by(pir_year, is_ma) |>
+  filter(!is.na(is_ma)) |>
+  summarize(not_evaluated = sum(C.22.b, na.rm = TRUE),
+            referred = sum(C.22, na.rm = TRUE),
+            .groups = "drop") |>
+  group_by(pir_year) |>
+  mutate(is_ma = case_when(is_ma == "MA" ~ "MA",
+                           is_ma != "MA" ~ "USA"),
+         not_evaluated = case_when(is_ma == "MA" ~ not_evaluated,
+                           is_ma == "USA" ~ sum(not_evaluated, na.rm = TRUE)),
+         referred = case_when(is_ma == "MA" ~ referred,
+                           is_ma == "USA" ~ sum(referred, na.rm = TRUE)),
+         percent_not_evaluated = not_evaluated / referred * 100) |>
+  ggplot(aes(x = pir_year, y = percent_not_evaluated, col = is_ma, group = is_ma)) +
+  geom_line() +
+  scale_color_manual(values = hs_palette) +
+  labs(x = "Year",
+       y = "% of Referred Children Not Evaluated",
+       col = "",
+       title = "Children Referred for IDEA Evaluation Who Were Not Evaluated, 2021 - 2025") +
+  theme_minimal() +
+  geom_text(aes(label = round(percent_not_evaluated, 2)), vjust = -0.25)
+```
+
+```{r}
+#| warning: false
+#| message: false
+
+combined_pir |>
+  filter(State == "MA") |>
+  group_by(pir_year) |>
+  summarize(`Evaluation pending (agency)` = sum(C.23.c, na.rm = TRUE),
+            `Parent refused` = sum(C.23.b, na.rm = TRUE),
+            `Assigned to RTI` = sum(C.23.a, na.rm = TRUE),
+            `Other` = sum(C.23.d, na.rm = TRUE),
+            .groups = "drop") |>
+  pivot_longer(-pir_year, names_to = "reason", values_to = "n") |>
+  mutate(reason = factor(reason, levels = c("Evaluation pending (agency)",
+                                            "Parent refused",
+                                            "Assigned to RTI",
+                                            "Other"))) |>
+  ggplot(aes(x = pir_year, y = n, col = reason, group = reason)) +
+  geom_line() +
+  scale_color_manual(values = hs_palette) +
+  labs(x = "Year",
+       y = "Number of Children (MA)",
+       col = "",
+       title = "Reported Reasons MA Children Referred for IDEA Were Not Evaluated, 2021 - 2025") +
+  theme_minimal() +
+  geom_text(aes(label = n), vjust = -0.5, show.legend = FALSE)
+```
+
+```{r}
+#| warning: false
+#| message: false
+
+combined_pir |>
+  filter(State == "MA") |>
+  group_by(pir_year) |>
+  summarize(enroll = sum(A.10.g, na.rm = TRUE),
+            `Receiving services` = sum(C.24, na.rm = TRUE) - sum(C.24.b, na.rm = TRUE) +
+                                   sum(C.25, na.rm = TRUE) - sum(C.25.b, na.rm = TRUE),
+            `Has plan, not receiving` = sum(C.24.b, na.rm = TRUE) + sum(C.25.b, na.rm = TRUE),
+            `Pending evaluation` = sum(C.23.c, na.rm = TRUE),
+            `Other referred, not evaluated` = sum(C.22.b, na.rm = TRUE) - sum(C.23.c, na.rm = TRUE),
+            .groups = "drop") |>
+  pivot_longer(-c(pir_year, enroll), names_to = "status", values_to = "n") |>
+  mutate(pct = n / enroll * 100,
+         status = factor(status, levels = c("Other referred, not evaluated",
+                                            "Pending evaluation",
+                                            "Has plan, not receiving",
+                                            "Receiving services"))) |>
+  ggplot(aes(x = pir_year, y = pct, fill = status)) +
+  geom_col() +
+  scale_fill_manual(values = hs_palette) +
+  labs(x = "Year",
+       y = "% of Enrolled Children",
+       fill = "",
+       title = "MA Head Start: Children Receiving IDEA Services vs. Identified and Waiting, 2021 - 2025") +
+  theme_minimal() +
+  geom_text(aes(label = ifelse(status == "Has plan, not receiving", "", round(pct, 1))), position = position_stack(vjust = 0.5), size = 3)
+```
