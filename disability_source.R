@@ -83,7 +83,7 @@ disability_under_5 <-
   left_join(st_xwalk, by = "STATENAME") |>
   left_join(pop_under_5,
             by = c("STATENAME" = "Location", "YEAR_END" = "TimeFrame")) |>
-  left_join(hs_disability_by_state,
+  full_join(hs_disability_by_state,
             by = c("ST" = "State", "YEAR_END" = "pir_year")) |>
   mutate(STATEWIDE_PROP_DISABLED = IDEA_DISABLED_0_5 / POPULATION_UNDER_5 * 100,
          HS_SHARE_OF_STATE = HS_DISABLED / IDEA_DISABLED_0_5 * 100)

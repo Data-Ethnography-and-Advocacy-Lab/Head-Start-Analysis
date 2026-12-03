@@ -50,7 +50,9 @@ total5_17 <- map_dfr(
   .id = "year")
 
 non_e_517 <- eo5_17 |> 
-  left_join(total5_17 |> select(year, GEOID, NAME, totalpop = estimate), by = c("year", "GEOID", "NAME")) |> 
+  left_join(total5_17 |> 
+              select(year, GEOID, NAME, totalpop = estimate), 
+            by = c("year", "GEOID", "NAME")) |> 
   rename(eng_only = estimate) |> 
   mutate(
     non_e_pop = totalpop - eng_only,

@@ -16,6 +16,10 @@ pir_import_a <- function(year) {
   filename <- paste0(temp_path, "pir_export_", year, ".xlsx")
   var
   pir_data <- read_excel(filename, sheet = 1, skip = 1)
+  if (year == 2026) {
+    pir_data <- pir_data |>
+      rename(A.27 = A.28.a.1)
+  }
   pir_data <- pir_data |>
     mutate(pir_year = year) |>
     select(pir_year, Region:City, A.10.g, A.13.d, A.27) |>
@@ -27,6 +31,10 @@ pir_import_b <- function(year) {
   filename <- paste0(temp_path, "pir_export_", year, ".xlsx")
   var
   pir_data <- read_excel(filename, sheet = 2, skip = 1)
+  if(year == 2026) {
+    pir_data <- pir_data |>
+      rename(B.14 = B.15)
+  }
   pir_data <- pir_data |>
     mutate(pir_year = year) |>
     select(pir_year, Region:City, B.14, `B.3-1`, `B.3-2`, B.6, B.8, B.9, `B.1-1`) |>
@@ -70,7 +78,7 @@ pir_import_c <- function(year) {
            C.25, C.25.b) 
 }
 
-year <- c(2021:2025)
+year <- c(2021:2026)
 
 
 pir_a <- map_df(year, pir_import_a)

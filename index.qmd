@@ -901,7 +901,8 @@ list(
 #| fill: false
 
 options(scipen = 999)
-non_e_517_ma |>
+non_e_517 |>
+  filter(NAME == "MASSACHUSETTS") |>
   ggplot(aes(x = year, y = percent_non_e)) +
   geom_line() +
   scale_x_continuous() +
@@ -910,9 +911,9 @@ non_e_517_ma |>
   labs(x = "Year", 
        y = "% Dual Language Learners",
        title = paste("Dual Language Learner Population via Age 5-17 Proxy, MA, ",
-                     min(non_e_517_ma$year), 
+                     min(non_e_517$year), 
                      "-" , 
-                     max(non_e_517_ma$year))) +
+                     max(non_e_517$year))) +
   theme_minimal()  +
   geom_text(aes(label = round(percent_non_e, 2)), 
             vjust = -0.25)
@@ -1379,8 +1380,8 @@ combined_pir |>
                            State != "MA" ~ "Other States")) |>
   group_by(pir_year, is_ma) |>
   filter(!is.na(is_ma)) |>
-  summarize(bilingual_teachers_etc = sum(B.14, na.rm = TRUE),
-            total_dll_enroll = sum(A.27, na.rm = TRUE)) |>
+  summarize(bilingual_teachers_etc = sum(dll_teachers, na.rm = TRUE),
+            total_dll_enroll = sum(dll, na.rm = TRUE)) |>
   ungroup() |>
   group_by(pir_year) |>
   mutate(is_ma = case_when(is_ma == "MA" ~ "MA",
